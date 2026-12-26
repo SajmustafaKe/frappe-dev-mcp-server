@@ -15,6 +15,7 @@ import { ToolContext, ToolResult } from "./types.js";
 import { runBenchCommand as runBench } from "./utils/bench.js";
 import { getAppPath, getModulePath, getDoctypePath } from "./utils/paths.js";
 import { createToolRegistry } from "./tools/index.js";
+import { validateSiteName } from "./utils/validation.js";
 
 class FrappeMCPServer {
   private frappePath: string;
@@ -32,7 +33,10 @@ class FrappeMCPServer {
     return {
       frappePath,
       defaultSite: this.defaultSite,
-      runBenchCommand: async (args) => runBench(frappePath, args),
+      runBenchCommand: async (args) => {
+        if (args.site) validateSiteName(args.site);
+        return runBench(frappePath, args);
+      },
       getAppPath: (appName) => getAppPath(frappePath, appName),
       getModulePath: (appName, moduleName) => getModulePath(frappePath, appName, moduleName),
       getDoctypePath: (appName, moduleName, doctypeName) => getDoctypePath(frappePath, appName, moduleName, doctypeName),

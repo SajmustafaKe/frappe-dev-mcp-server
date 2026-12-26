@@ -1,7 +1,9 @@
 import * as path from "path";
+import { execFileSync } from "child_process";
 import { ToolModule, ToolResult, ToolContext } from "../types.js";
 import { getAppPath } from "../utils/paths.js";
 import { ensureAndWrite, ensureAndWriteJson, readFileIfExists, getDirectoryStructure } from "../utils/files.js";
+import { validateAppName } from "../utils/validation.js";
 
 function getFrontendPath(frappePath: string, appName: string): string {
   return path.join(getAppPath(frappePath, appName), "frontend");
@@ -1554,13 +1556,21 @@ export function getProxyOptions() {
       }
 
       case "frappe_build_frontend": {
-        const { app_name } = args;
-        const frontendDir = getFrontendPath(ctx.frappePath, app_name);
+        validateAppName(args.app_name);
+        const frontendDir = getFrontendPath(ctx.frappePath, args.app_name);
 
-        return await ctx.runBenchCommand({
-          command: `bash -c "cd ${frontendDir} && yarn build"`,
-          cwd: frontendDir,
-        });
+        try {
+          const result = execFileSync("yarn", ["build"], {
+            cwd: frontendDir,
+            encoding: "utf8",
+            maxBuffer: 1024 * 1024 * 10,
+          });
+          return { content: [{ type: "text", text: result }] };
+        } catch (error: any) {
+          return {
+            content: [{ type: "text", text: `Build failed: ${error.message}\n${error.stderr || ""}` }],
+          };
+        }
       }
 
       case "frappe_get_frontend_structure": {

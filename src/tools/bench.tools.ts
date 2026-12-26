@@ -1,4 +1,5 @@
 import { ToolModule, ToolResult, ToolContext } from "../types.js";
+import { validateIdentifier, validateAppName, validateSiteName } from "../utils/validation.js";
 
 export const benchTools: ToolModule = {
   definitions: [
@@ -86,19 +87,27 @@ export const benchTools: ToolModule = {
         return await ctx.runBenchCommand({ command: "migrate", site: args.site });
       case "frappe_build_assets": {
         let cmd = "build";
-        if (args.app) cmd += ` --app ${args.app}`;
+        if (args.app) {
+          validateAppName(args.app);
+          cmd += ` --app ${args.app}`;
+        }
         if (args.production) cmd += " --production";
         return await ctx.runBenchCommand({ command: cmd });
       }
       case "frappe_clear_cache":
         return await ctx.runBenchCommand({ command: "clear-cache", site: args.site });
       case "frappe_setup_requirements": {
+        if (args.app) validateAppName(args.app);
         const cmd = args.app ? `setup requirements --app ${args.app}` : "setup requirements";
         return await ctx.runBenchCommand({ command: cmd });
       }
       case "frappe_restart":
         return await ctx.runBenchCommand({ command: "restart" });
       case "frappe_new_site": {
+        validateSiteName(args.site_name);
+        if (args.admin_password) validateIdentifier(args.admin_password, "admin_password");
+        if (args.db_name) validateIdentifier(args.db_name, "db_name");
+        if (args.mariadb_root_password) validateIdentifier(args.mariadb_root_password, "mariadb_root_password");
         let cmd = `new-site ${args.site_name}`;
         if (args.admin_password) cmd += ` --admin-password ${args.admin_password}`;
         if (args.db_name) cmd += ` --db-name ${args.db_name}`;

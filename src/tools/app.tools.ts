@@ -1,6 +1,7 @@
 import * as fs from "fs-extra";
 import { ToolModule, ToolResult, ToolContext } from "../types.js";
 import { getDirectoryStructure } from "../utils/files.js";
+import { validateAppName, validateIdentifier } from "../utils/validation.js";
 
 export const appTools: ToolModule = {
   definitions: [
@@ -81,13 +82,20 @@ export const appTools: ToolModule = {
   async handleToolCall(name: string, args: any, ctx: ToolContext): Promise<ToolResult | null> {
     switch (name) {
       case "frappe_create_app": {
-        const { app_name, title, publisher, description = "" } = args;
-        const command = `new-app ${app_name} --title "${title}" --publisher "${publisher}" ${description ? `--description "${description}"` : ""}`;
+        const { title, publisher, description = "" } = args;
+        const appName = validateAppName(args.app_name);
+        validateIdentifier(title, "title");
+        validateIdentifier(publisher, "publisher");
+        if (description) validateIdentifier(description, "description");
+        const command = `new-app ${appName} --title "${title}" --publisher "${publisher}" ${description ? `--description "${description}"` : ""}`;
         return await ctx.runBenchCommand({ command });
       }
-      case "frappe_install_app":
-        return await ctx.runBenchCommand({ command: `install-app ${args.app_name}`, site: args.site });
+      case "frappe_install_app": {
+        const appName = validateAppName(args.app_name);
+        return await ctx.runBenchCommand({ command: `install-app ${appName}`, site: args.site });
+      }
       case "frappe_get_app_structure": {
+        validateAppName(args.app_name);
         const appPath = ctx.getAppPath(args.app_name);
         if (!await fs.pathExists(appPath)) {
           return { content: [{ type: "text", text: `App "${args.app_name}" not found at ${appPath}` }] };
@@ -97,9 +105,13 @@ export const appTools: ToolModule = {
       }
       case "frappe_list_apps":
         return await ctx.runBenchCommand({ command: "list-apps", site: args.site });
-      case "frappe_uninstall_app":
-        return await ctx.runBenchCommand({ command: `uninstall-app ${args.app_name} ${args.yes !== false ? "--yes" : ""}`, site: args.site });
+      case "frappe_uninstall_app": {
+        const appName = validateAppName(args.app_name);
+        return await ctx.runBenchCommand({ command: `uninstall-app ${appName} ${args.yes !== false ? "--yes" : ""}`, site: args.site });
+      }
       case "frappe_get_app": {
+        validateIdentifier(args.url, "url");
+        if (args.branch) validateIdentifier(args.branch, "branch");
         const command = `get-app ${args.url}${args.branch ? ` --branch ${args.branch}` : ""}`;
         return await ctx.runBenchCommand({ command });
       }

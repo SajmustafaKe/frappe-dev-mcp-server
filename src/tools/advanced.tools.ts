@@ -3,6 +3,7 @@ import * as path from "path";
 import { ToolModule, ToolResult, ToolContext } from "../types.js";
 import { getModulePath, getDoctypePath, toSnakeCase, toPascalCase, getAppModulePath } from "../utils/paths.js";
 import { ensureAndWrite } from "../utils/files.js";
+import { validateIdentifier, validateAppName } from "../utils/validation.js";
 
 export const advancedTools: ToolModule = {
   definitions: [
@@ -333,10 +334,10 @@ ${integrationTests || "\tpass\n"}
 
       case "frappe_run_tests": {
         let cmd = "run-tests";
-        if (args.app) cmd += ` --app ${args.app}`;
-        if (args.module) cmd += ` --module ${args.module}`;
-        if (args.doctype) cmd += ` --doctype "${args.doctype}"`;
-        if (args.test) cmd += ` --test ${args.test}`;
+        if (args.app) { validateAppName(args.app); cmd += ` --app ${args.app}`; }
+        if (args.module) { validateIdentifier(args.module, "module"); cmd += ` --module ${args.module}`; }
+        if (args.doctype) { validateIdentifier(args.doctype, "doctype"); cmd += ` --doctype "${args.doctype}"`; }
+        if (args.test) { validateIdentifier(args.test, "test"); cmd += ` --test ${args.test}`; }
         if (args.verbose) cmd += " --verbose";
         if (args.failfast) cmd += " --failfast";
         return await ctx.runBenchCommand({ command: cmd, site: args.site });

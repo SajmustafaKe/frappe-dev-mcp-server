@@ -3,6 +3,7 @@ import * as path from "path";
 import { ToolModule, ToolResult, ToolContext } from "../types.js";
 import { getAppModulePath, toSnakeCase } from "../utils/paths.js";
 import { ensureAndWrite } from "../utils/files.js";
+import { validateIdentifier, validateAppName } from "../utils/validation.js";
 
 export const backgroundTools: ToolModule = {
   definitions: [
@@ -163,11 +164,14 @@ export const backgroundTools: ToolModule = {
         });
       }
 
-      case "frappe_purge_jobs":
+      case "frappe_purge_jobs": {
+        const queue = args.queue || "all";
+        validateIdentifier(queue, "queue");
         return await ctx.runBenchCommand({
-          command: `purge-jobs --queue ${args.queue || "all"}`,
+          command: `purge-jobs --queue ${queue}`,
           site: args.site,
         });
+      }
 
       default:
         return null;

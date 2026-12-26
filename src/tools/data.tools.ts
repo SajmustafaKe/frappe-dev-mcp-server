@@ -3,6 +3,7 @@ import * as path from "path";
 import { ToolModule, ToolResult, ToolContext } from "../types.js";
 import { getAppModulePath, getPatchesPath, getFixturesPath, toSnakeCase } from "../utils/paths.js";
 import { ensureAndWrite, readFileIfExists } from "../utils/files.js";
+import { validateAppName, validateIdentifier } from "../utils/validation.js";
 
 export const dataTools: ToolModule = {
   definitions: [
@@ -116,13 +117,16 @@ export const dataTools: ToolModule = {
 
   async handleToolCall(name: string, args: any, ctx: ToolContext): Promise<ToolResult | null> {
     switch (name) {
-      case "frappe_export_fixtures":
+      case "frappe_export_fixtures": {
+        validateAppName(args.app_name);
         return await ctx.runBenchCommand({
           command: `export-fixtures --app ${args.app_name}`,
           site: args.site,
         });
+      }
 
       case "frappe_import_fixtures": {
+        if (args.app_name) validateAppName(args.app_name);
         const cmd = args.app_name ? `import-fixtures --app ${args.app_name}` : "import-fixtures";
         return await ctx.runBenchCommand({ command: cmd, site: args.site });
       }
@@ -193,19 +197,27 @@ ${code.split("\n").map((l: string) => "\t" + l).join("\n")}
         });
       }
 
-      case "frappe_get_data_import_template":
+      case "frappe_get_data_import_template": {
+        validateIdentifier(args.doctype, "doctype");
         return await ctx.runBenchCommand({
           command: `export-csv "${args.doctype}"`,
           site: args.site,
         });
+      }
 
-      case "frappe_run_patch":
+      case "frappe_run_patch": {
+        validateIdentifier(args.patch_path, "patch_path");
         return await ctx.runBenchCommand({
           command: `run-patch ${args.patch_path}`,
           site: args.site,
         });
+      }
 
       case "frappe_bulk_update": {
+        validateIdentifier(args.doctype, "doctype");
+        validateIdentifier(args.field, "field");
+        validateIdentifier(args.value, "value");
+        if (args.condition) validateIdentifier(args.condition, "condition");
         const updateCode = `frappe.db.sql("""UPDATE \`tab${args.doctype}\` SET ${args.field} = '${args.value}' ${args.condition ? `WHERE ${args.condition}` : ""} LIMIT ${args.limit || 500}""")`;
         return await ctx.runBenchCommand({
           command: `execute "${updateCode}"`,
