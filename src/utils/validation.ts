@@ -33,6 +33,74 @@ export function validateSiteName(value: string): string {
   return value;
 }
 
+export function validatePathComponent(value: string, fieldName: string): string {
+  if (!value || typeof value !== "string") {
+    throw new Error(`Invalid ${fieldName}: must be a non-empty string`);
+  }
+  if (/[\/\\]/.test(value) || value.includes("..") || value.includes("\0")) {
+    throw new Error(
+      `Invalid ${fieldName}: must not contain path separators (/ \\), traversal sequences (..), or null bytes.`
+    );
+  }
+  return value;
+}
+
+export function validateResolvedPath(resolvedPath: string, basePath: string): string {
+  const { resolve } = require("path");
+  const normalizedResolved = resolve(resolvedPath);
+  const normalizedBase = resolve(basePath);
+  if (!normalizedResolved.startsWith(normalizedBase + "/") && normalizedResolved !== normalizedBase) {
+    throw new Error(
+      `Path traversal detected: resolved path escapes the allowed base directory.`
+    );
+  }
+  return normalizedResolved;
+}
+
+export function escapePythonString(value: string): string {
+  return value
+    .replace(/\\/g, "\\\\")
+    .replace(/'/g, "\\'")
+    .replace(/"/g, '\\"')
+    .replace(/\n/g, "\\n")
+    .replace(/\r/g, "\\r");
+}
+
+export function escapeJsString(value: string): string {
+  return value
+    .replace(/\\/g, "\\\\")
+    .replace(/'/g, "\\'")
+    .replace(/"/g, '\\"')
+    .replace(/\n/g, "\\n")
+    .replace(/\r/g, "\\r")
+    .replace(/</g, "\\x3c");
+}
+
+const BENCH_COMMAND_BLOCKLIST = new Set([
+  "execute",
+  "console",
+  "mariadb",
+  "postgres",
+  "drop-site",
+  "destroy-all-sessions",
+  "set-admin-password",
+  "set-mariadb-host",
+  "set-redis-cache-host",
+  "set-redis-queue-host",
+  "set-redis-socketio-host",
+]);
+
+export function validateBenchCommand(command: string): void {
+  const subcommand = command.trim().split(/\s+/)[0].toLowerCase();
+  if (BENCH_COMMAND_BLOCKLIST.has(subcommand)) {
+    throw new Error(
+      `Bench subcommand "${subcommand}" is blocked for security. ` +
+      `Blocked commands: ${[...BENCH_COMMAND_BLOCKLIST].join(", ")}. ` +
+      `Use specific MCP tools instead (e.g., frappe_run_tests for run-tests).`
+    );
+  }
+}
+
 export function splitCommand(command: string): string[] {
   const args: string[] = [];
   let current = "";

@@ -3,6 +3,7 @@ import * as path from "path";
 import { ToolModule, ToolResult, ToolContext } from "../types.js";
 import { getModulePath, toSnakeCase } from "../utils/paths.js";
 import { ensureAndWrite } from "../utils/files.js";
+import { escapePythonString, escapeJsString, validatePathComponent } from "../utils/validation.js";
 
 export const reportTools: ToolModule = {
   definitions: [
@@ -194,18 +195,18 @@ export const reportTools: ToolModule = {
         };
         await fs.writeJson(path.join(reportPath, `${reportSnake}.json`), reportJson, { spaces: 2 });
 
-        // Python file
+        // Python file — escape all user-supplied values interpolated into source
         const columnsStr = columns.map((c: any) =>
-          `\t\t{"fieldname": "${c.fieldname}", "label": _("${c.label}"), "fieldtype": "${c.fieldtype}", "width": ${c.width || 150}${c.options ? `, "options": "${c.options}"` : ""}}`
+          `\t\t{"fieldname": "${escapePythonString(c.fieldname)}", "label": _("${escapePythonString(c.label)}"), "fieldtype": "${escapePythonString(c.fieldtype)}", "width": ${Number(c.width) || 150}${c.options ? `, "options": "${escapePythonString(c.options)}"` : ""}}`
         ).join(",\n");
 
         const filtersStr = filters
           ? filters.map((f: any) =>
-              `\t\t{"fieldname": "${f.fieldname}", "label": _("${f.label}"), "fieldtype": "${f.fieldtype}"${f.options ? `, "options": "${f.options}"` : ""}${f.default ? `, "default": "${f.default}"` : ""}${f.reqd ? ', "reqd": 1' : ""}}`
+              `\t\t{"fieldname": "${escapePythonString(f.fieldname)}", "label": _("${escapePythonString(f.label)}"), "fieldtype": "${escapePythonString(f.fieldtype)}"${f.options ? `, "options": "${escapePythonString(f.options)}"` : ""}${f.default ? `, "default": "${escapePythonString(f.default)}"` : ""}${f.reqd ? ', "reqd": 1' : ""}}`
             ).join(",\n")
           : "";
 
-        const pyCode = `# Copyright (c) ${new Date().getFullYear()}, ${app_name} contributors
+        const pyCode = `# Copyright (c) ${new Date().getFullYear()}, ${escapePythonString(app_name)} contributors
 # For license information, please see license.txt
 
 import frappe
@@ -232,19 +233,19 @@ ${python_code ? python_code.split("\n").map((l: string) => "\t" + l).join("\n") 
         if (js_code || filters) {
           const jsFiltersStr = filters
             ? filters.map((f: any) => {
-                let filter = `\t\t{\n\t\t\tfieldname: "${f.fieldname}",\n\t\t\tlabel: __("${f.label}"),\n\t\t\tfieldtype: "${f.fieldtype}"`;
-                if (f.options) filter += `,\n\t\t\toptions: "${f.options}"`;
-                if (f.default) filter += `,\n\t\t\tdefault: "${f.default}"`;
+                let filter = `\t\t{\n\t\t\tfieldname: "${escapeJsString(f.fieldname)}",\n\t\t\tlabel: __("${escapeJsString(f.label)}"),\n\t\t\tfieldtype: "${escapeJsString(f.fieldtype)}"`;
+                if (f.options) filter += `,\n\t\t\toptions: "${escapeJsString(f.options)}"`;
+                if (f.default) filter += `,\n\t\t\tdefault: "${escapeJsString(f.default)}"`;
                 if (f.reqd) filter += `,\n\t\t\treqd: 1`;
                 filter += `\n\t\t}`;
                 return filter;
               }).join(",\n")
             : "";
 
-          const jsContent = `// Copyright (c) ${new Date().getFullYear()}, ${app_name} contributors
+          const jsContent = `// Copyright (c) ${new Date().getFullYear()}, ${escapeJsString(app_name)} contributors
 // For license information, please see license.txt
 
-frappe.query_reports["${report_name}"] = {
+frappe.query_reports["${escapeJsString(report_name)}"] = {
 \tfilters: [
 ${jsFiltersStr}
 \t],

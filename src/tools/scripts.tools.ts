@@ -3,6 +3,7 @@ import * as path from "path";
 import { ToolModule, ToolResult, ToolContext } from "../types.js";
 import { toSnakeCase, getDoctypePath } from "../utils/paths.js";
 import { ensureAndWrite } from "../utils/files.js";
+import { validatePathComponent, escapeJsString } from "../utils/validation.js";
 
 export const scriptsTools: ToolModule = {
   definitions: [
@@ -175,6 +176,15 @@ export const scriptsTools: ToolModule = {
       }
 
       case "frappe_create_controller_method": {
+        validatePathComponent(args.app_name, "app_name");
+        validatePathComponent(args.module, "module");
+        validatePathComponent(args.doctype_name, "doctype_name");
+        if (!/^[a-z_][a-z0-9_]*$/i.test(args.method_name)) {
+          throw new Error(`Invalid method_name "${args.method_name}": must be a valid Python identifier (letters, digits, underscores).`);
+        }
+        if (args.decorator && !/^[a-z_][a-z0-9_.()]*$/i.test(args.decorator)) {
+          throw new Error(`Invalid decorator "${args.decorator}": must be a valid Python decorator expression.`);
+        }
         const snakeName = toSnakeCase(args.doctype_name);
         const ctrlPath = path.join(
           getDoctypePath(ctx.frappePath, args.app_name, args.module, args.doctype_name),
@@ -204,6 +214,9 @@ export const scriptsTools: ToolModule = {
       }
 
       case "frappe_create_form_js": {
+        validatePathComponent(args.app_name, "app_name");
+        validatePathComponent(args.module, "module");
+        validatePathComponent(args.doctype_name, "doctype_name");
         const snakeName = toSnakeCase(args.doctype_name);
         const jsPath = path.join(
           getDoctypePath(ctx.frappePath, args.app_name, args.module, args.doctype_name),
@@ -220,8 +233,9 @@ export const scriptsTools: ToolModule = {
         let buttonCode = "";
         if (args.custom_buttons && args.custom_buttons.length > 0) {
           const buttons = args.custom_buttons.map((btn: any) => {
-            const group = btn.group ? `, __('${btn.group}')` : "";
-            return `\t\tfrm.add_custom_button(__('${btn.label}'), function() {\n\t\t\t${btn.action}\n\t\t}${group});`;
+            const escapedLabel = escapeJsString(btn.label);
+            const group = btn.group ? `, __('${escapeJsString(btn.group)}')` : "";
+            return `\t\tfrm.add_custom_button(__('${escapedLabel}'), function() {\n\t\t\t${btn.action}\n\t\t}${group});`;
           }).join("\n");
 
           if (eventCode.includes("refresh(frm)")) {
@@ -233,10 +247,11 @@ export const scriptsTools: ToolModule = {
           }
         }
 
-        const jsCode = `// Copyright (c) ${new Date().getFullYear()}, ${args.app_name} contributors
+        const escapedDoctypeName = escapeJsString(args.doctype_name);
+        const jsCode = `// Copyright (c) ${new Date().getFullYear()}, ${escapeJsString(args.app_name)} contributors
 // For license information, please see license.txt
 
-frappe.ui.form.on('${args.doctype_name}', {
+frappe.ui.form.on('${escapedDoctypeName}', {
 ${eventCode}
 });
 `;
@@ -246,6 +261,9 @@ ${eventCode}
       }
 
       case "frappe_create_list_js": {
+        validatePathComponent(args.app_name, "app_name");
+        validatePathComponent(args.module, "module");
+        validatePathComponent(args.doctype_name, "doctype_name");
         const snakeName = toSnakeCase(args.doctype_name);
         const jsPath = path.join(
           getDoctypePath(ctx.frappePath, args.app_name, args.module, args.doctype_name),
@@ -263,14 +281,16 @@ ${eventCode}
         }
 
         if (args.button) {
-          body += `\tbutton: {\n\t\tshow(doc) { return true; },\n\t\tget_label() { return __('${args.button.label}'); },\n\t\tget_description(doc) { return ''; },\n\t\taction(doc) { ${args.button.action} },\n\t\tprimary: ${args.button.primary || false},\n\t},\n`;
+          const escapedBtnLabel = escapeJsString(args.button.label);
+          body += `\tbutton: {\n\t\tshow(doc) { return true; },\n\t\tget_label() { return __('${escapedBtnLabel}'); },\n\t\tget_description(doc) { return ''; },\n\t\taction(doc) { ${args.button.action} },\n\t\tprimary: ${args.button.primary || false},\n\t},\n`;
         }
 
         if (args.indicators) {
           body += `\tget_indicator(doc) {\n\t\t${args.indicators}\n\t},\n`;
         }
 
-        const jsCode = `frappe.listview_settings['${args.doctype_name}'] = {\n${body}};\n`;
+        const escapedDoctypeName = escapeJsString(args.doctype_name);
+        const jsCode = `frappe.listview_settings['${escapedDoctypeName}'] = {\n${body}};\n`;
 
         await ensureAndWrite(jsPath, jsCode);
         return { content: [{ type: "text", text: `Created list JS at ${jsPath}` }] };

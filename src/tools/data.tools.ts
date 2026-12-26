@@ -3,7 +3,7 @@ import * as path from "path";
 import { ToolModule, ToolResult, ToolContext } from "../types.js";
 import { getAppModulePath, getPatchesPath, getFixturesPath, toSnakeCase } from "../utils/paths.js";
 import { ensureAndWrite, readFileIfExists } from "../utils/files.js";
-import { validateAppName, validateIdentifier } from "../utils/validation.js";
+import { validateAppName, validateIdentifier, validatePathComponent } from "../utils/validation.js";
 
 export const dataTools: ToolModule = {
   definitions: [
@@ -99,14 +99,14 @@ export const dataTools: ToolModule = {
     },
     {
       name: "frappe_bulk_update",
-      description: "Bulk update documents of a DocType",
+      description: "Bulk update documents of a DocType using Frappe ORM (safe, parameterized)",
       inputSchema: {
         type: "object",
         properties: {
           doctype: { type: "string", description: "DocType name" },
           field: { type: "string", description: "Field to update" },
           value: { type: "string", description: "New value" },
-          condition: { type: "string", description: "SQL WHERE condition (e.g., 'status = \"Draft\"')" },
+          filters: { type: "object", description: "Frappe ORM filters as JSON (e.g., {\"status\": \"Draft\"} or {\"creation\": [\">\", \"2024-01-01\"]})" },
           limit: { type: "number", default: 500 },
           site: { type: "string" },
         },
@@ -133,6 +133,9 @@ export const dataTools: ToolModule = {
 
       case "frappe_create_patch": {
         const { app_name, patch_name, code, patch_module } = args;
+        validateAppName(app_name);
+        validatePathComponent(patch_name, "patch_name");
+        if (patch_module) validatePathComponent(patch_module, "patch_module");
         const patchesBase = getPatchesPath(ctx.frappePath, app_name);
         const patchDir = patch_module
           ? path.join(patchesBase, patch_module)
@@ -216,11 +219,16 @@ ${code.split("\n").map((l: string) => "\t" + l).join("\n")}
       case "frappe_bulk_update": {
         validateIdentifier(args.doctype, "doctype");
         validateIdentifier(args.field, "field");
-        validateIdentifier(args.value, "value");
-        if (args.condition) validateIdentifier(args.condition, "condition");
-        const updateCode = `frappe.db.sql("""UPDATE \`tab${args.doctype}\` SET ${args.field} = '${args.value}' ${args.condition ? `WHERE ${args.condition}` : ""} LIMIT ${args.limit || 500}""")`;
+        const limit = Number(args.limit) || 500;
+        const bulkUpdateArgs = JSON.stringify([
+          args.doctype,
+          args.filters || {},
+          args.field,
+          args.value,
+          limit,
+        ]);
         return await ctx.runBenchCommand({
-          command: `execute "${updateCode}"`,
+          command: `execute frappe.client.bulk_update --args '${bulkUpdateArgs}'`,
           site: args.site,
         });
       }

@@ -24,8 +24,12 @@ class FrappeMCPServer {
   private registry = createToolRegistry();
 
   constructor() {
-    this.frappePath = process.env.FRAPPE_PATH || "/Users/mac/ERPNext/mkahawa";
-    this.defaultSite = process.env.FRAPPE_DEFAULT_SITE || "mkahawa.localhost";
+    const frappePath = process.env.FRAPPE_PATH;
+    if (!frappePath) {
+      throw new Error("FRAPPE_PATH environment variable is required. Set it to your Frappe bench directory.");
+    }
+    this.frappePath = frappePath;
+    this.defaultSite = process.env.FRAPPE_DEFAULT_SITE || "site1.localhost";
   }
 
   private createToolContext(): ToolContext {
@@ -102,7 +106,8 @@ class FrappeMCPServer {
 
     // CORS middleware
     app.use((req, res, next) => {
-      res.setHeader("Access-Control-Allow-Origin", "*");
+      const allowedOrigin = process.env.CORS_ORIGIN || "http://localhost";
+      res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
       res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
@@ -188,8 +193,6 @@ class FrappeMCPServer {
         version: "2.0.0",
         tools_count: allTools.length,
         active_sessions: this.servers.length,
-        frappe_path: this.frappePath,
-        default_site: this.defaultSite,
       });
     });
 

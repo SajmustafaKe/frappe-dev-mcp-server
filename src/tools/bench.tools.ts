@@ -1,5 +1,5 @@
 import { ToolModule, ToolResult, ToolContext } from "../types.js";
-import { validateIdentifier, validateAppName, validateSiteName } from "../utils/validation.js";
+import { validateIdentifier, validateAppName, validateSiteName, validateBenchCommand } from "../utils/validation.js";
 
 export const benchTools: ToolModule = {
   definitions: [
@@ -82,6 +82,7 @@ export const benchTools: ToolModule = {
   async handleToolCall(name: string, args: any, ctx: ToolContext): Promise<ToolResult | null> {
     switch (name) {
       case "frappe_run_bench_command":
+        validateBenchCommand(args.command);
         return await ctx.runBenchCommand(args);
       case "frappe_migrate_database":
         return await ctx.runBenchCommand({ command: "migrate", site: args.site });

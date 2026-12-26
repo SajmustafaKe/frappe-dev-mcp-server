@@ -2,6 +2,7 @@ import * as fs from "fs-extra";
 import * as path from "path";
 import { ToolModule, ToolResult, ToolContext } from "../types.js";
 import { toSnakeCase, toPascalCase } from "../utils/paths.js";
+import { escapePythonString, validatePathComponent } from "../utils/validation.js";
 
 const FIELD_TYPES = [
   "Data", "Int", "Float", "Currency", "Date", "Datetime", "Time",
@@ -171,6 +172,9 @@ async function createDocType(args: any, ctx: ToolContext): Promise<ToolResult> {
     track_changes = true, permissions,
   } = args;
 
+  validatePathComponent(app_name, "app_name");
+  validatePathComponent(doctype_name, "doctype_name");
+  validatePathComponent(module, "module");
   const snakeName = toSnakeCase(doctype_name);
   const pascalName = toPascalCase(doctype_name);
   const doctypePath = path.join(ctx.getAppPath(app_name), app_name, toSnakeCase(module), "doctype", snakeName);
@@ -226,7 +230,8 @@ async function createDocType(args: any, ctx: ToolContext): Promise<ToolResult> {
     ? "from frappe.utils.nestedset import NestedSet"
     : "from frappe.model.document import Document";
 
-  const pythonCode = `# Copyright (c) ${new Date().getFullYear()}, ${app_name} contributors
+  const safeAppName = escapePythonString(app_name);
+  const pythonCode = `# Copyright (c) ${new Date().getFullYear()}, ${safeAppName} contributors
 # For license information, please see license.txt
 
 import frappe
@@ -241,7 +246,7 @@ class ${pascalName}(${baseClass}):
   await fs.writeFile(path.join(doctypePath, "__init__.py"), "");
 
   // Create test file
-  const testCode = `# Copyright (c) ${new Date().getFullYear()}, ${app_name} contributors
+  const testCode = `# Copyright (c) ${new Date().getFullYear()}, ${safeAppName} contributors
 # For license information, please see license.txt
 
 import frappe

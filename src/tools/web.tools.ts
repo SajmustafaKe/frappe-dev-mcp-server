@@ -3,6 +3,7 @@ import * as path from "path";
 import { ToolModule, ToolResult, ToolContext } from "../types.js";
 import { getTemplatesPath, getWwwPath, getAppModulePath, toSnakeCase } from "../utils/paths.js";
 import { ensureAndWrite } from "../utils/files.js";
+import { escapePythonString, validatePathComponent } from "../utils/validation.js";
 
 export const webTools: ToolModule = {
   definitions: [
@@ -178,7 +179,7 @@ export const webTools: ToolModule = {
 no_cache = ${args.no_cache ? 1 : 0}
 ${args.allow_guest ? "" : "\ndef get_context(context):\n\tif frappe.session.user == 'Guest':\n\t\tfrappe.throw('Login required', frappe.PermissionError)\n"}
 def get_context(context):
-\tcontext.title = "${args.title}"
+\tcontext.title = "${escapePythonString(args.title)}"
 \tcontext.show_sidebar = ${args.show_sidebar ? "True" : "False"}
 `;
 
@@ -189,6 +190,8 @@ def get_context(context):
       }
 
       case "frappe_create_web_template": {
+        validatePathComponent(args.template_type, "template_type");
+        validatePathComponent(args.template_name, "template_name");
         const templatesPath = getTemplatesPath(ctx.frappePath, args.app_name);
         const templateDir = path.join(templatesPath, args.template_type);
         const templatePath = path.join(templateDir, args.template_name);

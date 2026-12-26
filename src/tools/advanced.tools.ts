@@ -3,7 +3,7 @@ import * as path from "path";
 import { ToolModule, ToolResult, ToolContext } from "../types.js";
 import { getModulePath, getDoctypePath, toSnakeCase, toPascalCase, getAppModulePath } from "../utils/paths.js";
 import { ensureAndWrite } from "../utils/files.js";
-import { validateIdentifier, validateAppName } from "../utils/validation.js";
+import { validateIdentifier, validateAppName, escapePythonString, escapeJsString, validatePathComponent } from "../utils/validation.js";
 
 export const advancedTools: ToolModule = {
   definitions: [
@@ -208,7 +208,9 @@ export const advancedTools: ToolModule = {
 
         await fs.writeJson(path.join(doctypePath, `${snakeName}.json`), doctypeJson, { spaces: 2 });
 
-        const pyCode = `# Copyright (c) ${new Date().getFullYear()}, ${args.app_name} contributors
+        // Note: get_list_code, get_count_code, get_one_code are intentionally user-supplied Python code
+        const safeAppName = escapePythonString(args.app_name);
+        const pyCode = `# Copyright (c) ${new Date().getFullYear()}, ${safeAppName} contributors
 # For license information, please see license.txt
 
 import frappe
@@ -250,6 +252,7 @@ ${args.get_one_code ? args.get_one_code.split("\n").map((l: string) => "\t\t" + 
 
       case "frappe_create_module_def": {
         const { app_name, module_name, module_label, color, icon } = args;
+        validatePathComponent(module_name, "module_name");
         const modulePath = getModulePath(ctx.frappePath, app_name, module_name);
         await fs.ensureDir(modulePath);
 
@@ -285,6 +288,7 @@ ${args.get_one_code ? args.get_one_code.split("\n").map((l: string) => "\t\t" + 
 
       case "frappe_create_test": {
         const { app_name, module, doctype_name, test_cases, test_records } = args;
+        validatePathComponent(doctype_name, "doctype_name");
         const snakeName = toSnakeCase(doctype_name);
         const pascalName = toPascalCase(doctype_name);
         const testPath = path.join(
@@ -302,7 +306,7 @@ ${args.get_one_code ? args.get_one_code.split("\n").map((l: string) => "\t\t" + 
           .map((t: any) => `\tdef test_${t.name}(self):\n${t.code.split("\n").map((l: string) => "\t\t" + l).join("\n")}\n`)
           .join("\n");
 
-        const testCode = `# Copyright (c) ${new Date().getFullYear()}, ${app_name} contributors
+        const testCode = `# Copyright (c) ${new Date().getFullYear()}, ${escapePythonString(app_name)} contributors
 # For license information, please see license.txt
 
 import frappe
@@ -398,11 +402,11 @@ ${integrationTests || "\tpass\n"}
         await fs.writeJson(path.join(pagePath, `${pageSnake}.json`), pageJson, { spaces: 2 });
 
         // v16: Pages are evaluated as IIFEs
-        const jsContent = js_code || `frappe.pages['${page_name}'] = {
+        const jsContent = js_code || `frappe.pages['${escapeJsString(page_name)}'] = {
 \tsetup: function(wrapper) {
 \t\tlet page = frappe.ui.make_app_page({
 \t\t\tparent: wrapper,
-\t\t\ttitle: '${title}',
+\t\t\ttitle: '${escapeJsString(title)}',
 \t\t\tsingle_column: true
 \t\t});
 \t}
@@ -428,16 +432,17 @@ ${integrationTests || "\tpass\n"}
         );
 
         const txnStr = transactions.map((t: any) =>
-          `\t\t{"label": _("${t.label}"), "items": ${JSON.stringify(t.items)}}`
+          `\t\t{"label": _("${escapePythonString(t.label)}"), "items": ${JSON.stringify(t.items)}}`
         ).join(",\n");
 
+        const safeFieldname = escapePythonString(fieldname || toSnakeCase(doctype_name));
         const dashCode = `from frappe import _
 
 
 def get_data():
 \treturn {
-\t\t"fieldname": "${fieldname || toSnakeCase(doctype_name)}",
-${heatmap ? `\t\t"heatmap": True,\n\t\t"heatmap_message": _("${heatmap_message || ""}"),\n` : ""}\
+\t\t"fieldname": "${safeFieldname}",
+${heatmap ? `\t\t"heatmap": True,\n\t\t"heatmap_message": _("${escapePythonString(heatmap_message || "")}"),\n` : ""}\
 ${non_standard_fieldnames ? `\t\t"non_standard_fieldnames": ${JSON.stringify(non_standard_fieldnames)},\n` : ""}\
 \t\t"transactions": [
 ${txnStr}

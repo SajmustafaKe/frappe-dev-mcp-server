@@ -3,7 +3,7 @@ import { execFileSync } from "child_process";
 import { ToolModule, ToolResult, ToolContext } from "../types.js";
 import { getAppPath } from "../utils/paths.js";
 import { ensureAndWrite, ensureAndWriteJson, readFileIfExists, getDirectoryStructure } from "../utils/files.js";
-import { validateAppName } from "../utils/validation.js";
+import { validateAppName, validatePathComponent } from "../utils/validation.js";
 
 function getFrontendPath(frappePath: string, appName: string): string {
   return path.join(getAppPath(frappePath, appName), "frontend");
@@ -596,6 +596,7 @@ dist
 
       case "frappe_create_frontend_page": {
         const { app_name, page_name, route, layout = "full", requires_auth = true, page_title } = args;
+        validatePathComponent(page_name, "page_name");
         const frontendDir = getFrontendPath(ctx.frappePath, app_name);
         const pageName = toPascalCase(page_name);
         const pageFilePath = path.join(frontendDir, "src", "pages", `${pageName}.vue`);
@@ -689,12 +690,15 @@ ${page_title ? `\nimport { useTitle } from '@vueuse/core'\nuseTitle('${page_titl
         const {
           app_name,
           component_name,
-          component_dir = "components",
+          component_dir: rawDir = "components",
           template = "",
           script_setup_code = "",
           frappe_ui_imports = [],
           styles = "",
         } = args;
+        validatePathComponent(component_name, "component_name");
+        const component_dir = rawDir;
+        validatePathComponent(component_dir, "component_dir");
         const frontendDir = getFrontendPath(ctx.frappePath, app_name);
         const compName = toPascalCase(component_name);
         const filePath = path.join(frontendDir, "src", component_dir, `${compName}.vue`);
@@ -739,6 +743,7 @@ ${page_title ? `\nimport { useTitle } from '@vueuse/core'\nuseTitle('${page_titl
           auto = true,
           cache = false,
         } = args;
+        validatePathComponent(composable_name, "composable_name");
         const frontendDir = getFrontendPath(ctx.frappePath, app_name);
         const fileName = toCamelCase(composable_name);
         const filePath = path.join(frontendDir, "src", "composables", `${fileName}.js`);
@@ -830,6 +835,7 @@ export function ${composable_name}(params = {}) {
 
       case "frappe_create_pinia_store": {
         const { app_name, store_name, state_fields = [], actions = [], getters = [] } = args;
+        validatePathComponent(store_name, "store_name");
         const frontendDir = getFrontendPath(ctx.frappePath, app_name);
         const storeName = toCamelCase(store_name);
         const filePath = path.join(frontendDir, "src", "stores", `${storeName}.js`);
@@ -875,6 +881,7 @@ ${actionEntries || "    // TODO: Add actions"}
 
       case "frappe_create_frontend_form": {
         const { app_name, form_name, doctype, fields, layout = "single-column", mode = "both" } = args;
+        validatePathComponent(form_name, "form_name");
         const frontendDir = getFrontendPath(ctx.frappePath, app_name);
         const formName = toPascalCase(form_name);
         const filePath = path.join(frontendDir, "src", "pages", `${formName}.vue`);
@@ -1038,6 +1045,7 @@ async function save() {
           row_route,
           searchable = true,
         } = args;
+        validatePathComponent(list_name, "list_name");
         const frontendDir = getFrontendPath(ctx.frappePath, app_name);
         const listName = toPascalCase(list_name);
         const filePath = path.join(frontendDir, "src", "pages", `${listName}.vue`);
@@ -1171,6 +1179,7 @@ function debouncedSearch() {
           child_tables = [],
           back_route,
         } = args;
+        validatePathComponent(detail_name, "detail_name");
         const frontendDir = getFrontendPath(ctx.frappePath, app_name);
         const detailName = toPascalCase(detail_name);
         const filePath = path.join(frontendDir, "src", "pages", `${detailName}.vue`);
@@ -1563,6 +1572,7 @@ export function getProxyOptions() {
           const result = execFileSync("yarn", ["build"], {
             cwd: frontendDir,
             encoding: "utf8",
+            timeout: 300_000,
             maxBuffer: 1024 * 1024 * 10,
           });
           return { content: [{ type: "text", text: result }] };

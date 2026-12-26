@@ -28,8 +28,9 @@ export async function appendToFile(filePath: string, content: string): Promise<v
   }
 }
 
-export async function getDirectoryStructure(dirPath: string, prefix = ""): Promise<string> {
+export async function getDirectoryStructure(dirPath: string, prefix = "", maxDepth = 6): Promise<string> {
   if (!await fs.pathExists(dirPath)) return "";
+  if (maxDepth <= 0) return `${prefix}... (max depth reached)\n`;
 
   const items = await fs.readdir(dirPath);
   let structure = "";
@@ -42,7 +43,7 @@ export async function getDirectoryStructure(dirPath: string, prefix = ""): Promi
     structure += `${prefix}${icon} ${item}\n`;
 
     if (stat.isDirectory() && !item.startsWith(".") && item !== "node_modules") {
-      structure += await getDirectoryStructure(itemPath, prefix + "  ");
+      structure += await getDirectoryStructure(itemPath, prefix + "  ", maxDepth - 1);
     }
   }
 
